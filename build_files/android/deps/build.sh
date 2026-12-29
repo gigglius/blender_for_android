@@ -1221,6 +1221,26 @@ build_oidn() {
     -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=BOTH
 }
 
+# Khronos OpenXR loader. Android ships the loader with the application, so
+# this shared library is bundled into the APK alongside libblender.so.
+build_openxr() {
+  local v; v="$(dep_version XR_OPENXR_SDK_VERSION)"
+  fetch "OpenXR-SDK-$v.tar.gz" \
+    "https://github.com/KhronosGroup/OpenXR-SDK/archive/release-$v.tar.gz"
+  local src; src="$(extract "OpenXR-SDK-$v.tar.gz" openxr)"
+  cmake_install "$src" openxr \
+    -DBUILD_LOADER=ON \
+    -DBUILD_API_LAYERS=OFF \
+    -DBUILD_TESTS=OFF \
+    -DBUILD_CONFORMANCE_TESTS=OFF \
+    -DBUILD_SDK_TESTS=OFF \
+    -DDYNAMIC_LOADER=ON \
+    -DINSTALL_TO_ARCHITECTURE_PREFIXES=OFF \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_INSTALL_INCLUDEDIR=include \
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+}
+
 # Dependency order, leaf first. This is a build order, not an alphabetical list:
 # lzma and bzip2 come before python so the interpreter picks up _lzma and _bz2,
 # and every consumer follows the libraries it links against.
@@ -1230,7 +1250,7 @@ ALL_DEPS=(
   opencolorio opensubdiv robinmap openimageio embree alembic materialx
   potrace gmp sqlite libffi openssl lzma bzip2 python openvdb ogg vorbis
   theora opus lame aom x265 vpx x264 ffmpeg xml2 eigen sse2neon fribidi
-  abseil vulkan_headers meshoptimizer shaderc draco numpy certifi pip remote_asset_python_deps usd llvm rubberband
+  abseil vulkan_headers openxr meshoptimizer shaderc draco numpy certifi pip remote_asset_python_deps usd llvm rubberband
   ispc oidn
   manifold ceres thorvg haru fftw3 openpgl
 )
