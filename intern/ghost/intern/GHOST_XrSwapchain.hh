@@ -11,6 +11,7 @@
 #include <memory>
 
 struct OpenXRSwapchainData;
+class GHOST_IXrGraphicsBinding;
 
 class GHOST_XrSwapchain {
  public:
