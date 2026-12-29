@@ -9,7 +9,14 @@
 
 # Desktop-only / unused on Android.
 set(WITH_INPUT_NDOF OFF CACHE BOOL "" FORCE)
-set(WITH_XR_OPENXR OFF CACHE BOOL "" FORCE)
+# OpenXR is opt-in for the Android target. Host code-generation builds keep it
+# disabled, and ordinary phone/tablet APKs remain unchanged.
+if(ANDROID)
+  option(WITH_XR_OPENXR_ANDROID "Enable the Android OpenXR runtime (Quest-class devices)" OFF)
+  set(WITH_XR_OPENXR ${WITH_XR_OPENXR_ANDROID} CACHE BOOL "" FORCE)
+else()
+  set(WITH_XR_OPENXR OFF CACHE BOOL "" FORCE)
+endif()
 set(WITH_JACK OFF CACHE BOOL "" FORCE)
 set(WITH_PULSEAUDIO OFF CACHE BOOL "" FORCE)
 set(WITH_SDL OFF CACHE BOOL "" FORCE)
