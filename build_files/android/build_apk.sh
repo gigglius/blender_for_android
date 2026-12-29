@@ -55,11 +55,18 @@ cmake -S . -B "$HOST" -G Ninja -C "$FEATURES" -DWITH_CROSSCOMPILED_TOOLS=OFF \
 ninja -C "$HOST" makesdna makesrna datatoc msgfmt shader_tool
 
 echo "=== [$CONFIG] configure + build libblender.so ==="
+OPENXR_ARGS=()
+if [ "${BLENDER_ANDROID_OPENXR:-0}" = "1" ]; then
+  OPENXR_ARGS+=(-DWITH_XR_OPENXR_ANDROID=ON)
+  echo "[build_apk] Android OpenXR enabled"
+fi
+
 cmake -S . -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_TOOLCHAIN_FILE" \
   -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM="android-$ANDROID_API" \
   -DBUILD_BASE="$BUILD_BASE" -DCMAKE_BUILD_TYPE=Release \
-  -DBLENDER_ANDROID_CONFIG="$CONFIG"
+  -DBLENDER_ANDROID_CONFIG="$CONFIG" \
+  "${OPENXR_ARGS[@]}"
 # The glTF add-on dlopens the meshopt bridge at run time, so it is not a
 # dependency of the blender target and would never be built otherwise.
 ninja -C "$BUILD" blender bf_intern_meshopt_bridge bf_intern_draco_bridge
