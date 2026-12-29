@@ -208,8 +208,16 @@ void GHOST_XrGraphicsBindingVulkan::initFromGhostContext(GHOST_Context &ghost_ct
                                                          XrSystemId system_id)
 {
   if (tryReuseVulkanInstance(static_cast<GHOST_ContextVK &>(ghost_ctx), instance, system_id)) {
+    CLOG_INFO(LOG_GHOST_XR,
+              "Using Blender's Vulkan device and queue for OpenXR rendering.");
     return;
   }
+  /* If the Android runtime requires a different instance/device extension set, the
+   * enable2 path below creates a runtime-approved device and the existing transfer path
+   * bridges the image into Blender's render graph. This remains a compatibility fallback,
+   * not the preferred Quest fast path. */
+  CLOG_WARN(LOG_GHOST_XR,
+            "OpenXR could not reuse Blender's Vulkan context; using the compatibility transfer path.");
   /* Create a new VkInstance that is compatible with OpenXR */
   VkApplicationInfo vk_application_info = {VK_STRUCTURE_TYPE_APPLICATION_INFO,
                                            nullptr,
