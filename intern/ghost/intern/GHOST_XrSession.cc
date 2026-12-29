@@ -589,16 +589,29 @@ XrCompositionLayerProjection GHOST_XrSession::drawLayer(
     const bool pose_valid =
         (view_state.viewStateFlags & XR_VIEW_STATE_POSITION_VALID_BIT) != 0 &&
         (view_state.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT) != 0;
+    const bool pose_tracked =
+        (view_state.viewStateFlags & XR_VIEW_STATE_POSITION_TRACKED_BIT) != 0 &&
+        (view_state.viewStateFlags & XR_VIEW_STATE_ORIENTATION_TRACKED_BIT) != 0;
     CLOG_INFO(LOG_GHOST_XR,
-              "OpenXR stereo views: count=2 pose_valid=%d left=(%.4f, %.4f, %.4f) "
-              "right=(%.4f, %.4f, %.4f)",
+              "OpenXR stereo views: count=2 pose_valid=%d pose_tracked=%d "
+              "left=(%.4f, %.4f, %.4f) fov=(%.4f, %.4f, %.4f, %.4f) "
+              "right=(%.4f, %.4f, %.4f) fov=(%.4f, %.4f, %.4f, %.4f)",
               pose_valid,
+              pose_tracked,
               oxr_->views[0].pose.position.x,
               oxr_->views[0].pose.position.y,
               oxr_->views[0].pose.position.z,
+              oxr_->views[0].fov.angleLeft,
+              oxr_->views[0].fov.angleRight,
+              oxr_->views[0].fov.angleUp,
+              oxr_->views[0].fov.angleDown,
               oxr_->views[1].pose.position.x,
               oxr_->views[1].pose.position.y,
-              oxr_->views[1].pose.position.z);
+              oxr_->views[1].pose.position.z,
+              oxr_->views[1].fov.angleLeft,
+              oxr_->views[1].fov.angleRight,
+              oxr_->views[1].fov.angleUp,
+              oxr_->views[1].fov.angleDown);
     logged_stereo_views = true;
   }
 
