@@ -370,6 +370,12 @@ bool GHOST_XrGraphicsBindingVulkan::tryReuseVulkanInstance(GHOST_ContextVK &ghos
   data_transfer_mode_ = GHOST_kVulkanXRModeRenderGraph;
 
   /* Initialize binding struct */
+  queue_mutex_ = static_cast<std::mutex *>(context_handles.queue_mutex);
+  if (queue_mutex_ == nullptr) {
+    CLOG_ERROR(LOG_GHOST_XR, "Vulkan context did not expose its queue synchronization mutex.");
+    return false;
+  }
+
   oxr_binding.vk.type = XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR;
   oxr_binding.vk.next = nullptr;
   oxr_binding.vk.instance = context_handles.instance;
@@ -751,10 +757,13 @@ void GHOST_XrGraphicsBindingVulkan::submitToSwapchainImageCpu(
   /* - Submit command buffer to queue. */
   VkSubmitInfo vk_submit_info = {
       VK_STRUCTURE_TYPE_SUBMIT_INFO, nullptr, 0, nullptr, nullptr, 1, &vk_command_buffer};
-  functions.vkQueueSubmit(vk_queue_, 1, &vk_submit_info, VK_NULL_HANDLE);
+  {
+    std::scoped_lock queue_lock(*queue_mutex_);
+    functions.vkQueueSubmit(vk_queue_, 1, &vk_submit_info, VK_NULL_HANDLE);
 
-  /* - Wait until device is idle. */
-  functions.vkQueueWaitIdle(vk_queue_);
+    /* - Wait until device is idle. */
+    functions.vkQueueWaitIdle(vk_queue_);
+  }
 
   /* - Reset command buffer for next eye/frame */
   functions.vkResetCommandBuffer(vk_command_buffer, 0);
@@ -991,10 +1000,13 @@ void GHOST_XrGraphicsBindingVulkan::submitToSwapchainImageGpu(
   /* Submit command buffer to queue. */
   VkSubmitInfo vk_submit_info = {
       VK_STRUCTURE_TYPE_SUBMIT_INFO, nullptr, 0, nullptr, nullptr, 1, &vk_command_buffer};
-  functions.vkQueueSubmit(vk_queue_, 1, &vk_submit_info, VK_NULL_HANDLE);
+  {
+    std::scoped_lock queue_lock(*queue_mutex_);
+    functions.vkQueueSubmit(vk_queue_, 1, &vk_submit_info, VK_NULL_HANDLE);
 
-  /* Wait until device is idle. */
-  functions.vkQueueWaitIdle(vk_queue_);
+    /* Wait until device is idle. */
+    functions.vkQueueWaitIdle(vk_queue_);
+  }
 
   /* Reset command buffer for next eye/frame. */
   functions.vkResetCommandBuffer(vk_command_buffer, 0);
