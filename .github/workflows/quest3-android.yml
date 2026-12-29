@@ -49,7 +49,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential gcc-14 g++-14 \
+            build-essential clang-18 \
             git-lfs patchelf pkg-config pkgconf \
             libssl-dev libffi-dev zlib1g-dev libbz2-dev liblzma-dev \
             libreadline-dev libsqlite3-dev libncurses-dev libgdbm-dev \
@@ -70,7 +70,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
 
       - name: Install modern CMake and build tools
         run: |
