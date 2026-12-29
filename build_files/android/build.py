@@ -385,6 +385,9 @@ def main() -> int:
                         help="re-apply the feature flags (android_features_*.cmake) before "
                              "building; needed after changing a WITH_* option, and much "
                              "cheaper than --clean because objects are kept")
+    parser.add_argument("--openxr", action="store_true",
+                        help="enable Android OpenXR for this build; requires "
+                             "build_files/android/deps/build.sh openxr")
     parser.add_argument("--repackage", action="store_true",
                         help="rebuild the runtime payload too; needed when scripts, "
                              "datafiles or the dependency set change")
@@ -432,7 +435,7 @@ def main() -> int:
             parser.error("--release requires full, --serial and --render-reference")
         if (args.debuggable or args.validation or args.no_archive or args.install or args.run
                 or args.clear_caches or args.enable_validation_layers or args.disable_validation_layers
-                or args.enable_turnip or args.disable_turnip or args.verbose_log):
+                or args.enable_turnip or args.disable_turnip or args.verbose_log or args.openxr):
             parser.error("--release owns installation/validation; do not combine debug/device actions")
         sys.path.insert(0, str(SCRIPT_DIR / "tests"))
         from run_render_regressions import preflight
@@ -444,15 +447,17 @@ def main() -> int:
         APK_ARCHIVE = BUILD_BASE / "apk"
 
     if args.config:
+        if args.openxr:
+            os.environ["BLENDER_ANDROID_OPENXR"] = "1"
         if args.clean:
             clean(args.config)
         # A validation build has to be repackaged: base.apk carries the manifest.
         debuggable = args.validation or args.debuggable
         build(args.config,
-              repackage=args.repackage or args.clean or debuggable or args.release,
+              repackage=args.repackage or args.clean or debuggable or args.release or args.openxr,
               debuggable=debuggable,
               turnip=args.turnip,
-              reconfigure=args.reconfigure)
+              reconfigure=args.reconfigure or args.openxr)
         if args.validation:
             inject_validation_layer(args.config)
         print(f"APK: {apk_path(args.config, args.turnip)}")
