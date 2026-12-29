@@ -25,6 +25,11 @@
 
 #include "GHOST_XrContext.hh"
 
+#if defined(XR_USE_PLATFORM_ANDROID)
+#  include "GHOST_SystemAndroid.hh"
+#  include <android_native_app_glue.h>
+#endif
+
 struct OpenXRInstanceData {
   XrInstance instance = XR_NULL_HANDLE;
   XrInstanceProperties instance_properties = {};
@@ -45,6 +50,43 @@ PFN_xrDestroyDebugUtilsMessengerEXT OpenXRInstanceData::s_xrDestroyDebugUtilsMes
 
 GHOST_XrErrorHandlerFn GHOST_XrContext::s_error_handler = nullptr;
 void *GHOST_XrContext::s_error_handler_customdata = nullptr;
+
+#if defined(XR_USE_PLATFORM_ANDROID)
+/* The Android loader must be initialized with the NativeActivity before any
+ * OpenXR enumeration or instance creation. Keep this process-wide: loader
+ * initialization is not an instance-scoped operation. */
+static void initialize_android_openxr_loader()
+{
+  static bool initialized = false;
+  if (initialized) {
+    return;
+  }
+
+  android_app *app = GHOST_SystemAndroid::getAndroidApp();
+  if (!app || !app->activity || !app->activity->vm || !app->activity->clazz) {
+    CHECK_XR(XR_ERROR_INITIALIZATION_FAILED,
+             "Android NativeActivity is unavailable for OpenXR loader initialization.");
+  }
+
+  PFN_xrInitializeLoaderKHR initialize_loader = nullptr;
+  const XrResult proc_result = xrGetInstanceProcAddr(
+      XR_NULL_HANDLE,
+      "xrInitializeLoaderKHR",
+      reinterpret_cast<PFN_xrVoidFunction *>(&initialize_loader));
+  CHECK_XR(proc_result, "Unable to locate xrInitializeLoaderKHR.");
+  if (initialize_loader == nullptr) {
+    CHECK_XR(XR_ERROR_FUNCTION_UNSUPPORTED, "OpenXR loader initialization is unavailable.");
+  }
+
+  XrLoaderInitInfoAndroidKHR loader_info = {XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR};
+  loader_info.applicationVM = app->activity->vm;
+  loader_info.applicationContext = app->activity->clazz;
+  CHECK_XR(initialize_loader(
+               reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR *>(&loader_info)),
+           "Unable to initialize the Android OpenXR loader.");
+  initialized = true;
+}
+#endif
 
 /* -------------------------------------------------------------------- */
 /** \name Create, Initialize and Destruct
@@ -75,6 +117,9 @@ GHOST_XrContext::~GHOST_XrContext()
 
 void GHOST_XrContext::initialize(const GHOST_XrContextCreateInfo *create_info)
 {
+#if defined(XR_USE_PLATFORM_ANDROID)
+  initialize_android_openxr_loader();
+#endif
   initApiLayers();
   initExtensions();
   printSDKVersion();
@@ -100,6 +145,18 @@ void GHOST_XrContext::createOpenXRInstance(
     const std::vector<GHOST_TXrGraphicsBinding> &graphics_binding_types)
 {
   XrInstanceCreateInfo create_info = {XR_TYPE_INSTANCE_CREATE_INFO};
+#if defined(XR_USE_PLATFORM_ANDROID)
+  android_app *app = GHOST_SystemAndroid::getAndroidApp();
+  if (!app || !app->activity || !app->activity->vm || !app->activity->clazz) {
+    CHECK_XR(XR_ERROR_INITIALIZATION_FAILED,
+             "Android NativeActivity is unavailable for OpenXR instance creation.");
+  }
+  XrInstanceCreateInfoAndroidKHR android_create_info = {
+      XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
+  android_create_info.applicationVM = app->activity->vm;
+  android_create_info.applicationActivity = app->activity->clazz;
+  create_info.next = &android_create_info;
+#endif
 
   blender::STRNCPY(create_info.applicationInfo.applicationName, "Blender");
 
@@ -113,6 +170,16 @@ void GHOST_XrContext::createOpenXRInstance(
 
   getAPILayersToEnable(enabled_layers_);
   getExtensionsToEnable(graphics_binding_types, enabled_extensions_);
+#if defined(XR_USE_PLATFORM_ANDROID)
+  const bool android_create_instance_enabled = std::any_of(
+      enabled_extensions_.begin(),
+      enabled_extensions_.end(),
+      [](const char *extension_name) {
+        return std::string_view(extension_name) == XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME;
+      });
+  CHECK_XR(android_create_instance_enabled ? XR_SUCCESS : XR_ERROR_EXTENSION_NOT_PRESENT,
+           "The active OpenXR runtime does not provide XR_KHR_android_create_instance.");
+#endif
   create_info.enabledApiLayerCount = enabled_layers_.size();
   create_info.enabledApiLayerNames = enabled_layers_.data();
   create_info.enabledExtensionCount = enabled_extensions_.size();
@@ -455,6 +522,11 @@ void GHOST_XrContext::getExtensionsToEnable(
   if (isDebugMode()) {
     try_ext.push_back(XR_EXT_DEBUG_UTILS_EXTENSION_NAME);
   }
+
+#if defined(XR_USE_PLATFORM_ANDROID)
+  /* Required by Android runtimes: xrCreateInstance must receive the Activity and VM. */
+  try_ext.push_back(XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME);
+#endif
 
   /* Interaction profile extensions. */
   try_ext.push_back(XR_EXT_HP_MIXED_REALITY_CONTROLLER_EXTENSION_NAME);
