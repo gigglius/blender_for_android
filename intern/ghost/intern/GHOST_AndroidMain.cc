@@ -135,6 +135,23 @@ static void on_app_cmd(android_app *app, int32_t cmd)
       }
       break;
 
+    case APP_CMD_PAUSE:
+      /* Do not call xrEndSession() here: the runtime owns the READY/STOPPING
+       * transition and GHOST_XrSession ends the session on STOPPING. Mark the
+       * Android window inactive while the runtime delivers that event. */
+      if (GHOST_ISystem::getSystem()) {
+        android_system()->handleWindowFocus(false);
+      }
+      break;
+
+    case APP_CMD_RESUME:
+      /* The OpenXR runtime will send READY when it is safe to begin again.
+       * Restoring focus here must not begin an XR session directly. */
+      if (GHOST_ISystem::getSystem()) {
+        android_system()->handleWindowFocus(true);
+      }
+      break;
+
     case APP_CMD_INIT_WINDOW:
       if (!g_blender_launched) {
         /* Launch arguments come from blender_args.txt, whitespace separated, when that file
