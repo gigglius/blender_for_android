@@ -7,6 +7,7 @@
  */
 
 #include <cassert>
+#include <mutex>
 
 #include "GHOST_IXrGraphicsBinding.hh"
 #include "GHOST_XrException.hh"
@@ -80,7 +81,7 @@ GHOST_XrSwapchain::GHOST_XrSwapchain(GHOST_IXrGraphicsBinding &gpu_binding,
 }
 
 GHOST_XrSwapchain::GHOST_XrSwapchain(GHOST_XrSwapchain &&other)
-    : oxr_(std::move(other.oxr_)),
+    : gpu_binding_(other.gpu_binding_), oxr_(std::move(other.oxr_)),
       image_width_(other.image_width_),
       image_height_(other.image_height_),
       format_(other.format_),
