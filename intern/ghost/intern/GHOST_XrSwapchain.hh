@@ -39,6 +39,7 @@ class GHOST_XrSwapchain {
   bool isBufferSRGB() const;
 
  private:
+  GHOST_IXrGraphicsBinding *gpu_binding_;
   std::unique_ptr<OpenXRSwapchainData> oxr_; /* Could use stack, but PImpl is preferable. */
   int32_t image_width_, image_height_;
   GHOST_TXrSwapchainFormat format_;
