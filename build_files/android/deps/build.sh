@@ -1250,7 +1250,7 @@ ALL_DEPS=(
   opencolorio opensubdiv robinmap openimageio embree alembic materialx
   potrace gmp sqlite libffi openssl lzma bzip2 python openvdb ogg vorbis
   theora opus lame aom x265 vpx x264 ffmpeg xml2 eigen sse2neon fribidi
-  abseil vulkan_headers openxr meshoptimizer shaderc draco numpy certifi pip remote_asset_python_deps usd llvm rubberband
+  abseil vulkan_headers meshoptimizer shaderc draco numpy certifi pip remote_asset_python_deps usd llvm rubberband
   ispc oidn
   manifold ceres thorvg haru fftw3 openpgl
 )
