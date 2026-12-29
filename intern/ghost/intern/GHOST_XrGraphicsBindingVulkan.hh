@@ -95,6 +95,10 @@ class GHOST_XrGraphicsBindingVulkan : public GHOST_IXrGraphicsBinding {
   void submitToSwapchainEnd() override;
 
   bool needsUpsideDownDrawing(GHOST_Context &ghost_ctx) const override;
+  std::mutex *getQueueMutex() override
+  {
+    return queue_mutex_;
+  }
 
  private:
   struct {
@@ -124,6 +128,8 @@ class GHOST_XrGraphicsBindingVulkan : public GHOST_IXrGraphicsBinding {
   VkPhysicalDevice vk_physical_device_ = VK_NULL_HANDLE;
   uint32_t graphics_queue_family_ = 0;
   VkQueue vk_queue_ = VK_NULL_HANDLE;
+  std::mutex owned_queue_mutex_;
+  std::mutex *queue_mutex_ = &owned_queue_mutex_;
   VkDevice vk_device_ = VK_NULL_HANDLE;
   VmaAllocator vma_allocator_ = VK_NULL_HANDLE;
   VmaAllocation vk_buffer_allocation_ = VK_NULL_HANDLE;
