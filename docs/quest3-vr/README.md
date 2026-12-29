@@ -49,13 +49,48 @@ The current shared Android feature file explicitly sets `WITH_XR_OPENXR OFF`. Th
    - Validate install/launch, OpenXR session, both eyes, controller input, suspend/resume, and performance on actual Quest 3 hardware.
    - Keep build success separate from hardware-validation claims.
 
-## Immediate next source audit
+## Implemented Android OpenXR bootstrap
 
-Before changing build flags, inspect:
-- `intern/ghost/CMakeLists.txt` OpenXR platform definitions under `WITH_GHOST_ANDROID`.
-- `intern/ghost/intern/GHOST_XrContext.cc` and `GHOST_XrGraphicsBindingVulkan.cc` for Android loader initialization and Vulkan binding assumptions.
-- Android NDK dependency/SDK setup and APK native-library packaging.
-- `build_files/android/android_features_common.cmake` and the full/lite feature files to design a Quest-specific OpenXR configuration without silently changing the existing Android builds.
+The `quest3-vr` branch now has an opt-in Android OpenXR build path:
+
+- `WITH_XR_OPENXR_ANDROID` defaults to OFF for Android targets; the normal full/lite APK configurations remain non-XR by default.
+- GHOST selects `XR_USE_PLATFORM_ANDROID` rather than the Linux X11/Wayland platform definitions.
+- Android OpenXR headers include the NativeActivity/JNI platform declarations.
+- Before enumerating OpenXR extensions, GHOST initializes the loader with the NativeActivity JavaVM and Activity context using `xrInitializeLoaderKHR`.
+- `xrCreateInstance` now chains `XrInstanceCreateInfoAndroidKHR` and requires `XR_KHR_android_create_instance`.
+- The Android dependency builder can cross-compile Khronos `libopenxr_loader.so`; the existing APK dependency scanner will package it when `libblender.so` links against it.
+- `build.py --openxr` enables the feature and automatically reconfigures/repackages the selected Android build.
+
+Build steps:
+
+```bash
+build_files/android/deps/build.sh openxr
+python3 build_files/android/build.py full --openxr
+```
+
+The OpenXR SDK/loader must be built for the same Android ABI and dependency prefix as the Blender APK. This bootstrap does not yet claim a successful build or Quest runtime launch.
+
+## Remaining integration work
+
+1. **Vulkan device ownership and synchronization**
+   - Confirm the Android Vulkan context and OpenXR runtime use the same physical device.
+   - Query OpenXR Vulkan requirements before device creation.
+   - Integrate the runtime-compatible Vulkan instance/device/queue with Blender's GPU backend, and synchronize shared queue use.
+
+2. **Android lifecycle and stereo session**
+   - Drive OpenXR READY/STOPPING/LOSS_PENDING and Android pause/resume transitions.
+   - Connect the existing per-view swapchain renderer to the Android session loop.
+   - Verify independent left/right viewport rendering using each `XrView` pose and FOV.
+
+3. **Quest Touch interaction and VR workspace**
+   - Bind left/right controller poses, grip/aim, buttons, triggers, thumbsticks, and haptics.
+   - Map controller interactions to Blender-native selection and transform operators, tools, undo/redo, and sculpt workflows.
+   - Add VR-accessible floating tool, properties/material, and timeline interfaces while retaining desktop and touch workflows.
+
+4. **Quest build and validation**
+   - Compile the Quest ARM64 configuration and confirm the loader is included in the APK.
+   - Validate install/launch, OpenXR session, both eyes, controller input, suspend/resume, and performance on actual Quest 3 hardware.
+   - Keep build success separate from hardware-validation claims.
 
 ## Acceptance criteria
 
