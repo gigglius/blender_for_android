@@ -39,7 +39,7 @@ static OpenXRSwapchainData::ImageVec swapchain_images_create(XrSwapchain swapcha
 GHOST_XrSwapchain::GHOST_XrSwapchain(GHOST_IXrGraphicsBinding &gpu_binding,
                                      const XrSession &session,
                                      const XrViewConfigurationView &view_config)
-    : oxr_(std::make_unique<OpenXRSwapchainData>())
+    : gpu_binding_(&gpu_binding), oxr_(std::make_unique<OpenXRSwapchainData>())
 {
   XrSwapchainCreateInfo create_info = {XR_TYPE_SWAPCHAIN_CREATE_INFO};
   uint32_t format_count = 0;
@@ -106,8 +106,18 @@ XrSwapchainImageBaseHeader *GHOST_XrSwapchain::acquireDrawableSwapchainImage()
   XrSwapchainImageWaitInfo wait_info = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
   uint32_t image_idx;
 
-  CHECK_XR(xrAcquireSwapchainImage(oxr_->swapchain, &acquire_info, &image_idx),
-           "Failed to acquire swapchain image for the VR session.");
+  {
+    std::mutex *queue_mutex = gpu_binding_->getQueueMutex();
+    if (queue_mutex != nullptr) {
+      std::scoped_lock queue_lock(*queue_mutex);
+      CHECK_XR(xrAcquireSwapchainImage(oxr_->swapchain, &acquire_info, &image_idx),
+               "Failed to acquire swapchain image for the VR session.");
+    }
+    else {
+      CHECK_XR(xrAcquireSwapchainImage(oxr_->swapchain, &acquire_info, &image_idx),
+               "Failed to acquire swapchain image for the VR session.");
+    }
+  }
   wait_info.timeout = XR_INFINITE_DURATION;
   CHECK_XR(xrWaitSwapchainImage(oxr_->swapchain, &wait_info),
            "Failed to acquire swapchain image for the VR session.");
@@ -141,6 +151,14 @@ void GHOST_XrSwapchain::releaseImage()
 {
   XrSwapchainImageReleaseInfo release_info = {XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
 
-  CHECK_XR(xrReleaseSwapchainImage(oxr_->swapchain, &release_info),
-           "Failed to release swapchain image used to submit VR session frame.");
+  std::mutex *queue_mutex = gpu_binding_->getQueueMutex();
+  if (queue_mutex != nullptr) {
+    std::scoped_lock queue_lock(*queue_mutex);
+    CHECK_XR(xrReleaseSwapchainImage(oxr_->swapchain, &release_info),
+             "Failed to release swapchain image used to submit VR session frame.");
+  }
+  else {
+    CHECK_XR(xrReleaseSwapchainImage(oxr_->swapchain, &release_info),
+             "Failed to release swapchain image used to submit VR session frame.");
+  }
 }
