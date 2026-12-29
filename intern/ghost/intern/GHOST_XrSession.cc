@@ -410,8 +410,18 @@ void GHOST_XrSession::beginFrameDrawing()
                                     XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT) != 0;
   }
 
-  CHECK_XR(xrBeginFrame(oxr_->session, &begin_info),
-           "Failed to submit frame rendering start state.");
+  {
+    std::mutex *queue_mutex = gpu_binding_->getQueueMutex();
+    if (queue_mutex != nullptr) {
+      std::scoped_lock queue_lock(*queue_mutex);
+      CHECK_XR(xrBeginFrame(oxr_->session, &begin_info),
+               "Failed to submit frame rendering start state.");
+    }
+    else {
+      CHECK_XR(xrBeginFrame(oxr_->session, &begin_info),
+               "Failed to submit frame rendering start state.");
+    }
+  }
 
   draw_info_->frame_state = frame_state;
 
@@ -454,7 +464,16 @@ void GHOST_XrSession::endFrameDrawing(std::vector<XrCompositionLayerBaseHeader *
   end_info.layerCount = layers.size();
   end_info.layers = layers.data();
 
-  CHECK_XR(xrEndFrame(oxr_->session, &end_info), "Failed to submit rendered frame.");
+  {
+    std::mutex *queue_mutex = gpu_binding_->getQueueMutex();
+    if (queue_mutex != nullptr) {
+      std::scoped_lock queue_lock(*queue_mutex);
+      CHECK_XR(xrEndFrame(oxr_->session, &end_info), "Failed to submit rendered frame.");
+    }
+    else {
+      CHECK_XR(xrEndFrame(oxr_->session, &end_info), "Failed to submit rendered frame.");
+    }
+  }
 
   if (context_->isDebugTimeMode()) {
     print_debug_timings(*draw_info_);
@@ -561,6 +580,26 @@ XrCompositionLayerProjection GHOST_XrSession::drawLayer(
            "Failed to query frame view and projection state.");
 
   assert(oxr_->swapchains.size() == view_count);
+
+  /* A stereo runtime must provide a distinct located view for each eye. Log the
+   * first two-view frame so device logs can confirm independent eye poses/FOVs. */
+  static bool logged_stereo_views = false;
+  if (view_count == 2 && !logged_stereo_views) {
+    const bool pose_valid =
+        (view_state.viewStateFlags & XR_VIEW_STATE_POSITION_VALID_BIT) != 0 &&
+        (view_state.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT) != 0;
+    CLOG_INFO(LOG_GHOST_XR,
+              "OpenXR stereo views: count=2 pose_valid=%d left=(%.4f, %.4f, %.4f) "
+              "right=(%.4f, %.4f, %.4f)",
+              pose_valid,
+              oxr_->views[0].pose.position.x,
+              oxr_->views[0].pose.position.y,
+              oxr_->views[0].pose.position.z,
+              oxr_->views[1].pose.position.x,
+              oxr_->views[1].pose.position.y,
+              oxr_->views[1].pose.position.z);
+    logged_stereo_views = true;
+  }
 
   CHECK_XR(xrLocateSpace(
                oxr_->view_space, oxr_->reference_space, viewloc_info.displayTime, &view_location),
