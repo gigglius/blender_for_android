@@ -17,6 +17,11 @@
 #  include <windows.h>
 #endif
 
+#ifdef XR_USE_PLATFORM_ANDROID
+#  include <jni.h>
+#  include <android/native_activity.h>
+#endif
+
 /* Graphics headers */
 #ifdef XR_USE_GRAPHICS_API_D3D10
 #  include <d3d10_1.h>
