@@ -100,3 +100,20 @@ The OpenXR SDK/loader must be built for the same Android ABI and dependency pref
 - Touch controllers manipulate Blender data through native Blender operations with correct undo behavior.
 - App pause/resume and session loss are handled without corrupting Blender state.
 - Actual Quest 3 hardware tests are recorded separately from CI compilation results.
+
+## Latest implementation addendum — Vulkan queue and Android lifecycle
+
+Committed source changes now expose the Vulkan queue mutex through the GHOST XR graphics-binding interface. The Vulkan binding points that interface at Blender's existing `GHOST_ContextVK` queue mutex when the OpenXR runtime can reuse Blender's Vulkan instance/device. The runtime's queue-sensitive operations are serialized with that mutex:
+
+- `xrBeginFrame` and `xrEndFrame`
+- `xrAcquireSwapchainImage` and `xrReleaseSwapchainImage`
+- `vkQueueSubmit` and `vkQueueWaitIdle` in the XR image-transfer fallback
+
+When the Vulkan context is reused, GHOST logs the shared-device path. If it cannot be reused, GHOST logs the compatibility transfer fallback. The fallback remains a performance compromise; Quest validation must establish whether the runtime's legacy Vulkan extension path permits the shared-device route.
+
+Android `APP_CMD_PAUSE` and `APP_CMD_RESUME` now update GHOST window focus. Session begin/end remains driven by OpenXR state events: `READY` calls `xrBeginSession`, and `STOPPING` calls `xrEndSession`. Android callbacks intentionally do not call these functions directly.
+
+The existing renderer already requests `PRIMARY_STEREO`, calls `xrLocateViews`, acquires one swapchain image per view, and calls Blender's draw callback once for each eye. The first two-view frame now logs both eye positions and pose-valid flags.
+
+**Not yet verified:** no Android ARM64 compile, Quest APK install, OpenXR session launch, or headset stereo test has been completed. On Quest, use `adb logcat -s blender` and look for the shared-device/fallback message plus `OpenXR stereo views: count=2 pose_valid=1`. Then move the headset and confirm the left/right eye images both track independently. These logs are diagnostics, not a substitute for seeing the images in the headset.
+
