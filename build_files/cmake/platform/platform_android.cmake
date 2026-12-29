@@ -53,6 +53,19 @@ find_library(VULKAN_LIBRARY vulkan REQUIRED)
 set(VULKAN_LIBRARIES ${VULKAN_LIBRARY})
 set(VULKAN_FOUND ON)
 
+# The Android OpenXR loader is opt-in and built into the target dependency prefix.
+# package.sh discovers libopenxr_loader.so through libblender.so's NEEDED entries.
+if(WITH_XR_OPENXR)
+  set(XR_OPENXR_SDK_INCLUDE_DIR "${LIBDIR}/openxr/include")
+  set(XR_OPENXR_SDK_LIBRARIES "${LIBDIR}/openxr/lib/libopenxr_loader.so")
+  if(NOT EXISTS "${XR_OPENXR_SDK_INCLUDE_DIR}/openxr/openxr.h" OR
+     NOT EXISTS "${XR_OPENXR_SDK_LIBRARIES}")
+    message(FATAL_ERROR
+      "Android OpenXR is enabled but its SDK/loader is missing. Run "
+      "build_files/android/deps/build.sh openxr first.")
+  endif()
+endif()
+
 # Reconfigure incremental builds when the optional Turnip loader is staged.
 file(GLOB ANDROID_ADRENOTOOLS_LIBRARIES CONFIGURE_DEPENDS
   "${LIBDIR}/adrenotools/lib/libadrenotools.a"
