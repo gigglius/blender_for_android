@@ -9,6 +9,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -87,6 +88,16 @@ class GHOST_IXrGraphicsBinding {
                                       const GHOST_XrDrawViewInfo &draw_info) = 0;
   virtual void submitToSwapchainEnd() = 0;
   virtual bool needsUpsideDownDrawing(GHOST_Context &ghost_ctx) const = 0;
+
+  /**
+   * Queue used by the Vulkan graphics binding. OpenXR's frame and swapchain calls may
+   * access this queue internally and must share the same external-synchronization lock
+   * as Blender's Vulkan submissions/presentation.
+   */
+  virtual std::mutex *getQueueMutex()
+  {
+    return nullptr;
+  }
 
  protected:
   /* Use GHOST_XrGraphicsBindingCreateFromType! */
