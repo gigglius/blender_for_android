@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdio>
 #include <list>
+#include <mutex>
 #include <sstream>
 
 #include "BLI_span.hh"
